@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARENA MASTER - Luxe Pro Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- SUPABASE ADDED - START -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script src="supabaseclient.js"></script>
+    <!-- SUPABASE ADDED - END -->
+
+    <style>
+        :root {
+            --dark: #080808; --card: #121212; --gold: #c5a059;
+            --meron: #b32d2e; --wala: #245c8d; --draw: #1e7e4c; --cancel: #555555;
+            --text: #ffffff; --sidebar-w: 280px;
+            --transition: all 0.5s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+        * { box-sizing: border-box; outline: none; }
+        body { background: var(--dark); color: var(--text); font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; overflow-x: hidden; }
+
+        #lock-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            z-index: 99999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--gold);
+        }
+        #lock-overlay i { font-size: 100px; margin-bottom: 20px; animation: pulse 2s infinite; }
+        #lock-overlay h1 { font-size: 32px; letter-spacing: 5px; text-transform: uppercase; margin: 0; }
+        #lock-overlay p { color: #888; margin-top: 10px; font-weight: bold; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+.user-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(197, 160, 89, 0.1);
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(197, 160, 89, 0.3);
+            margin-right: 10px;
+        }
+.user-badge i { color: var(--gold); font-size: 12px; }
+        #display-username { color: var(--gold); font-weight: bold; font-size: 12px; text-transform: uppercase; }
+
+        #video-clock {
+            position: absolute;
+            top: 65px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            padding: 5px 12px;
+            border-radius: 4px;
+            border-left: 3px solid var(--gold);
+            text-align: left;
+            z-index: 10;
+            pointer-events: none;
+        }
+        #video-clock.time { color: #fff; font-weight: 800; font-size: 16px; display: block; line-height: 1.2; }
+        #video-clock.date { color: var(--gold); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+
+        @keyframes entrance {
+            0% { opacity: 0; transform: translateY(30px) scale(0.98); filter: blur(10px); }
+            100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+.animate-wrap { opacity: 0; animation: entrance 0.8s forwards; }
+.delay-1 { animation-delay: 0.1s; }
+.delay-2 { animation-delay: 0.3s; }
+.delay-3 { animation-delay: 0.5s; }
+.delay-4 { animation-delay: 0.7s; }
+
+        @keyframes laser-scan { 0% { left: -100%; } 100% { left: 200%; } }
+        @keyframes chrome-flow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        @keyframes shimmer-gold { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+        #sidebar-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; display: none; }
+        #sidebar { position: fixed; top: 0; left: 0; width: var(--sidebar-w); height: 100%; background: #0f0f0f; z-index: 1001; transform: translateX(-100%); transition: var(--transition); border-right: 1px solid #222; }
+        #sidebar.active { transform: translateX(0); }
+.sidebar-header { padding: 35px 20px; border-bottom: 1px solid #222; text-align: center; color: var(--gold); font-weight: 800; letter-spacing: 2px; font-size: 20px; }
+.sidebar-menu { list-style: none; padding: 10px 0; margin: 0; }
+.sidebar-menu li { padding: 18px 25px; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 15px; font-weight: 600; font-size: 13px; border-bottom: 1px solid #1a1a1a; text-transform: uppercase; }
+.sidebar-menu li:hover { background: #1a1a1a; color: var(--gold); padding-left: 35px; }
+
+        header {
+            background: #000; padding: 10px 5%; display: flex; flex-wrap: wrap;
+            justify-content: space-between; align-items: center; border-bottom: 2px solid #222;
+            position: sticky; top: 0; z-index: 100; gap: 10px;
+        }
+.header-left { display: flex; align-items: center; gap: 15px; }
+.header-right { display: flex; align-items: center; gap: 10px; flex-grow: 1; justify-content: flex-end; }
+.balance-box { background: linear-gradient(145deg, #1a1a1a, #000); padding: 8px 15px; border-radius: 8px; border: 1px solid var(--gold); color: var(--gold); font-weight: 800; font-size: 16px; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+.btn-header { padding: 8px 15px; border-radius: 50px; font-weight: 800; cursor: pointer; border: none; font-size: 10px; text-transform: uppercase; transition: 0.3s; position: relative; overflow: hidden; white-space: nowrap; }
+.btn-dep { background: linear-gradient(90deg, #27ae60, #2ecc71, #27ae60); background-size: 200% 100%; color: white; animation: shimmer-gold 3s infinite linear; border: 1px solid #2ecc71; }
+
+.btn-with {
+            background: linear-gradient(135deg, #0a0a0a, #333, #0a0a0a); background-size: 200% 200%;
+            color: #fff; border: 1px solid #444; animation: chrome-flow 4s infinite linear;
+        }
+.btn-with:hover { border-color: #fff; transform: translateY(-2px); }
+
+.btn-refresh {
+            background: #1a1a1a;
+            color: var(--gold);
+            border: 1px solid #333;
+            width: 35px;
+            height: 35px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 14px;
+        }
+.btn-refresh:hover {
+            border-color: var(--gold);
+            transform: rotate(180deg);
+        }
+
+        @media (max-width: 600px) {
+            header { justify-content: center; padding: 15px 10px; }
+ .header-left { width: 100%; justify-content: space-between; margin-bottom: 5px; }
+ .header-right { width: 100%; justify-content: space-between; border-top: 1px solid #222; padding-top: 10px; }
+ .balance-box { flex-grow: 1; text-align: center; }
+ .user-badge { display: none; }
+        }
+
+.container { max-width: 1400px; margin: 20px auto; display: grid; grid-template-columns: 1fr 350px; gap: 25px; padding: 0 20px; }
+.video-container { background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16/9; position: relative; border: 2px solid #333; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+        iframe, #shared-video { width: 100%!important; height: 100%!important; border: none; display: block; object-fit: contain; }
+        #shared-video { display: none; background: #000; }
+        #volume-control { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 50px; display: none; align-items: center; gap: 15px; border: 1px solid var(--gold); z-index: 100; }
+        #volume-control input[type="range"] { accent-color: var(--gold); cursor: pointer; width: 100px; }
+.hd-tag { position: absolute; bottom: 15px; right: 15px; background: rgba(0,0,0,0.7); color: var(--gold); border: 1px solid var(--gold); padding: 4px 10px; border-radius: 4px; font-size: 10px; font-weight: 900; pointer-events: none; }
+.fight-badge { position: absolute; top: 20px; left: 20px; background: var(--gold); color: #000; padding: 6px 18px; border-radius: 4px; font-weight: 900; z-index: 11; pointer-events: none; }
+
+.pool-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 20px; }
+.pool-box { background: var(--card); padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #222; }
+.pool-val { font-size: 18px; font-weight: 800; color: var(--gold); display: block; margin-top: 5px; }
+
+.betting-ui { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #222; margin-top: 20px; }
+.chip-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 15px; }
+.chip { background: #1a1a1a; border: 1px solid #333; color: #aaa; padding: 10px 2px; border-radius: 6px; font-weight: 800; cursor: pointer; transition: 0.2s; font-size: 10px; }
+.chip.active { background: var(--gold); color: #000; transform: translateY(-3px); }
+        input[type="number"],.form-input, select.form-input { width: 100%; background: #000; border: 1px solid #333; border-radius: 8px; padding: 15px; color: var(--gold); font-size: 20px; font-weight: 800; margin-bottom: 15px; }
+
+.side-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.bet-side-btn { position: relative; padding: 20px 10px; border-radius: 12px; cursor: pointer; transition: 0.3s; border: none; color: white; display: flex; flex-direction: column; align-items: center; box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+.btn-m { background: linear-gradient(to bottom, #d63031, var(--meron)); }
+.btn-w { background: linear-gradient(to bottom, #0984e3, var(--wala)); }
+.bet-side-btn.selected { border: 3px solid white; transform: scale(0.96); }
+.side-label { font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+
+.btn-d {
+            grid-column: span 2; background: #000; border: 2px solid var(--draw); color: var(--draw);
+            border-radius: 50px; padding: 15px; font-weight: 900; cursor: pointer; margin-top: 10px;
+            transition: 0.3s; text-transform: uppercase; font-size: 14px; position: relative; overflow: hidden;
+        }
+.btn-d::before { content: ''; position: absolute; top: 0; left: -100%; width: 30%; height: 100%; background: linear-gradient(90deg, transparent, rgba(46, 213, 115, 0.4), transparent); animation: laser-scan 3s infinite linear; }
+.btn-d.selected { background: var(--draw); color: #fff; box-shadow: 0 0 40px var(--draw); }
+
+.place-bet-btn { width: 100%; margin-top: 20px; padding: 20px; border-radius: 10px; background: linear-gradient(90deg, #c5a059, #f1c40f, #c5a059); background-size: 200% 100%; animation: shimmer-gold 2s linear infinite; color: #000; font-size: 20px; font-weight: 900; border: none; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
+
+.roadmap-card { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #222; }
+.roadmap-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 15px; }
+.f-dot { width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; color: white; border: 2px solid rgba(255,255,255,0.1); }
+
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modal-content { background: #111; width: 100%; max-width: 450px; border-radius: 15px; border: 1px solid #333; padding: 25px; max-height: 80vh; overflow-y: auto; }
+
+.history-item { background: #000; padding: 15px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid var(--gold); display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+
+        #notification-container { position: fixed; top: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+.toast { background: #222; border-left: 5px solid var(--gold); padding: 18px 30px; border-radius: 4px; color: white; font-weight: bold; min-width: 250px; animation: slideIn 0.3s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        @media (max-width: 900px) {
+ .container { grid-template-columns: 1fr; }
+ .sidebar-roadmap { order: 2; }
+ .content { order: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="lock-overlay">
+    <i class="fas fa-lock"></i>
+    <h1>Account Locked</h1>
+    <p>Please contact Admin for assistance.</p>
+</div>
+
+<div id="notification-container"></div>
+<div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<nav id="sidebar">
+    <div class="sidebar-header">ARENA MASTER</div>
+    <div style="padding: 10px 25px; border-bottom: 1px solid #222; display: flex; align-items: center; gap: 10px;">
+        <i class="fas fa-circle-user" style="color:var(--gold); font-size: 24px;"></i>
+        <div style="display: flex; flex-direction: column;">
+            <small style="color: #555; font-size: 9px; font-weight: bold;">PLAYER PANEL</small>
+            <span id="sb-username" style="color: #fff; font-weight: 800; font-size: 14px;">GUEST</span>
+        </div>
+    </div>
+    <ul class="sidebar-menu">
+        <li onclick="showHistory('bet')"><i class="fas fa-history"></i> Bet History</li>
+        <li onclick="showHistory('deposit')"><i class="fas fa-file-invoice-dollar" style="color:var(--draw)"></i> Deposit History</li>
+        <li onclick="showHistory('withdrawal')"><i class="fas fa-receipt" style="color:var(--meron)"></i> Withdrawal History</li>
+        <li onclick="handleShareScreen()"><i class="fas fa-desktop"></i> Share Screen</li>
+    </ul>
+</nav>
+
+<div id="modalOverlay" class="modal-overlay" onclick="closeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 id="modalTitle" style="color:var(--gold); margin-top:0;">RECORDS</h3>
+        <div id="modalBody"></div>
+        <button class="place-bet-btn" style="margin-top:20px; font-size:14px; padding:12px; animation:none" onclick="closeModal()">CLOSE</button>
+    </div>
+</div>
+
+<header>
+    <div class="header-left">
+        <i class="fas fa-bars" style="color:var(--gold); font-size:24px; cursor:pointer" onclick="toggleSidebar()"></i>
+        <div style="font-weight:900; color:var(--gold); font-size:18px; letter-spacing:1px;">ARENA MASTER</div>
+    </div>
+    <div class="header-right">
+        <div class="user-badge">
+            <i class="fas fa-user"></i>
+            <span id="display-username">GUEST</span>
+        </div>
+        <button class="btn-header btn-dep" onclick="showDepositForm()">Deposit</button>
+        <button class="btn-header btn-with" onclick="showWithdrawForm()">Withdraw</button>
+
+        <button class="btn-header btn-refresh" onclick="location.reload()" title="Refresh Dashboard">
+            <i class="fas fa-sync-alt"></i>
+        </button>
+
+        <div class="balance-box">₱ <span id="u-balance">0.00</span></div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="content">
+        <div class="animate-wrap delay-1">
+            <div class="video-container">
+                <div id="video-clock">
+                    <span class="time" id="v-time">00:00:00 AM</span>
+                    <span class="date" id="v-date">MONDAY, JAN 01</span>
+                </div>
+
+                <div class="fight-badge">FIGHT #<span id="f-badge">1</span></div>
+
+                <iframe id="player-video" src="https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&mute=1&vq=hd720&enablejsapi=1&playsinline=1&controls=1&modestbranding=1" allowfullscreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>
+                <video id="shared-video" autoplay playsinline></video>
+                <div id="volume-control"><i class="fas fa-volume-up" style="color:var(--gold)"></i><input type="range" id="vol-slider" min="0" max="1" step="0.1" value="1" oninput="adjustVolume(this.value)"><span id="vol-perc" style="color:white; font-size:10px; font-weight:bold">100%</span></div>
+            </div>
+        </div>
+
+        <div class="animate-wrap delay-2">
+            <div class="pool-grid">
+                <div class="pool-box"><small style="color:#555;font-weight:bold">MERON</small><span class="pool-val" id="m-pool">₱ 0</span></div>
+                <div class="pool-box"><small style="color:#555;font-weight:bold">WALA</small><span class="pool-val" id="w-pool">₱ 0</span></div>
+                <div class="pool-box"><small style="color:#555;font-weight:bold">DRAW</small><span class="pool-val" id="d-pool">₱ 0</span></div>
+            </div>
+
+            <div class="pool-grid" style="grid-template-columns: repeat(4, 1fr); margin-top:10px;">
+                <div class="pool-box">
+                    <div class="f-dot" id="cnt-meron" style="background:var(--meron); margin:0 auto 5px; width:50px; height:50px; font-size:20px; box-shadow:0 0 15px rgba(179,45,46,0.5);">0</div>
+                    <small style="color:var(--meron);font-weight:900; font-size:10px;">MERON</small>
+                </div>
+                <div class="pool-box">
+                    <div class="f-dot" id="cnt-wala" style="background:var(--wala); margin:0 auto 5px; width:50px; height:50px; font-size:20px; box-shadow:0 0 15px rgba(36,92,141,0.5);">0</div>
+                    <small style="color:var(--wala);font-weight:900; font-size:10px;">WALA</small>
+                </div>
+                <div class="pool-box">
+                    <div class="f-dot" id="cnt-draw" style="background:var(--draw); margin:0 auto 5px; width:50px; height:50px; font-size:20px; box-shadow:0 0 15px rgba(30,126,76,0.5);">0</div>
+                    <small style="color:var(--draw);font-weight:900; font-size:10px;">DRAW</small>
+                </div>
+                <div class="pool-box">
+                    <div class="f-dot" id="cnt-cancel" style="background:var(--cancel); margin:0 auto 5px; width:50px; height:50px; font-size:20px;">0</div>
+                    <small style="color:#888;font-weight:900; font-size:10px;">CANCEL</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="animate-wrap delay-3">
+            <div class="betting-ui" id="betting-ui">
+                <div class="chip-grid">
+                    <button class="chip" onclick="setAmt(20, this)">20</button>
+                    <button class="chip" onclick="setAmt(50, this)">50</button>
+                    <button class="chip active" onclick="setAmt(100, this)">100</button>
+                    <button class="chip" onclick="setAmt(200, this)">200</button>
+                    <button class="chip" onclick="setAmt(400, this)">400</button>
+                    <button class="chip" onclick="setAmt(600, this)">600</button>
+                    <button class="chip" onclick="setAmt(1000, this)">1K</button>
+                    <button class="chip" onclick="setAmt(2000, this)">2K</button>
+                    <button class="chip" onclick="setAmt(5000, this)">5K</button>
+                    <button class="chip" onclick="setAmt(10000, this)">10K</button>
+                </div>
+                <input type="number" id="bet-input" oninput="calc()" value="100">
+                <div class="side-grid">
+                    <button class="bet-side-btn btn-m" id="btn-meron" onclick="selectSide('MERON')">
+                        <span class="side-label">MERON</span>
+                        <div style="font-size:10px; margin-top:5px">Bet: <b id="m-my-bet">₱ 0</b> | Est: <b id="m-est-pay">₱ 0</b></div>
+                    </button>
+                    <button class="bet-side-btn btn-w" id="btn-wala" onclick="selectSide('WALA')">
+                        <span class="side-label">WALA</span>
+                        <div style="font-size:10px; margin-top:5px">Bet: <b id="w-my-bet">₱ 0</b> | Est: <b id="w-est-pay">₱ 0</b></div>
+                    </button>
+                    <button class="btn-d" id="btn-draw" onclick="selectSide('DRAW')">DRAW (8:1) | PERSONAL: <span id="d-my-bet">₱ 0</span></button>
+                </div>
+                <button class="place-bet-btn" onclick="placeBet()">PLACE BET NOW</button>
+            </div>
+            <div id="closed-ui" style="display:none; text-align:center; padding:60px; background:#111; border-radius:12px; margin-top:20px; color:#444"><h1>BETTING CLOSED</h1></div>
+        </div>
+    </div>
+
+    <div class="sidebar-roadmap animate-wrap delay-4">
+        <div class="roadmap-card">
+            <h3 style="color:var(--gold); margin:0; font-size:12px; letter-spacing:1px; text-transform:uppercase">Match Roadmap</h3>
+            <div class="roadmap-grid" id="roadmap"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ===== SUPABASE INTEGRATION - ADDED, ORIGINAL CODE BELOW UNTOUCHED =====
+async function supabaseSync() {
+    if(!window.supabase) return;
+    try {
+        await supabase.from('arena_players').upsert({
+            username: activePlayer,
+            balance: balance,
+            bet_history: betHistory,
+            deposit_history: depHistory,
+            withdrawal_history: withHistory,
+            active_bets: activeBets,
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'username' });
+    } catch(e){ console.warn('Supabase sync failed, using localStorage only'); }
+}
+async function supabaseLoad() {
+    if(!window.supabase) return;
+    try {
+        const { data } = await supabase.from('arena_players').select('*').eq('username', activePlayer).maybeSingle();
+        if(data) {
+            balance = parseFloat(data.balance) || balance;
+            betHistory = data.bet_history || betHistory;
+            depHistory = data.deposit_history || depHistory;
+            withHistory = data.withdrawal_history || withHistory;
+            activeBets = data.active_bets || activeBets;
+        }
+    } catch(e){}
+}
+// ===== END SUPABASE INTEGRATION =====
+
+// REMOVED SIGN-IN/SIGN-UP REDIRECT - Direct access enabled
+(function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const userFromUrl = urlParams.get('user');
+    if (userFromUrl) {
+        sessionStorage.setItem('arena_user', userFromUrl);
+    }
+})();
+
+    const activePlayer = (sessionStorage.getItem('arena_user') || 'Guest').trim();
+    document.getElementById('display-username').innerText = activePlayer;
+    document.getElementById('sb-username').innerText = activePlayer;
+
+    const DB_KEYS = {
+        balance: `arena_${activePlayer}_balance`,
+        betHist: `arena_${activePlayer}_bet_history`,
+        depHist: `arena_${activePlayer}_dep_history`,
+        withHist: `arena_${activePlayer}_with_history`,
+        active: `arena_${activePlayer}_active_bets`,
+        init: `arena_${activePlayer}_initialized`
+    };
+
+    if (!localStorage.getItem(DB_KEYS.init)) {
+        localStorage.setItem(DB_KEYS.balance, "0.00");
+        localStorage.setItem(DB_KEYS.betHist, JSON.stringify([]));
+        localStorage.setItem(DB_KEYS.depHist, JSON.stringify([]));
+        localStorage.setItem(DB_KEYS.withHist, JSON.stringify([]));
+        localStorage.setItem(DB_KEYS.active, JSON.stringify({ MERON: 0, WALA: 0, DRAW: 0 }));
+        localStorage.setItem(DB_KEYS.init, 'true');
+    }
+
+    let balance = parseFloat(localStorage.getItem(DB_KEYS.balance)) || 0.00;
+    let betHistory = JSON.parse(localStorage.getItem(DB_KEYS.betHist)) || [];
+    let depHistory = JSON.parse(localStorage.getItem(DB_KEYS.depHist)) || [];
+    let withHistory = JSON.parse(localStorage.getItem(DB_KEYS.withHist)) || [];
+    let activeBets = JSON.parse(localStorage.getItem(DB_KEYS.active)) || { MERON: 0, WALA: 0, DRAW: 0 };
+
+    let bettingStatus = localStorage.getItem('arena_global_status') || 'CLOSED', selectedSide = null;
+    let mPool = parseFloat(localStorage.getItem('arena_global_mpool')) || 0;
+    let wPool = parseFloat(localStorage.getItem('arena_global_wpool')) || 0;
+    let dPool = parseFloat(localStorage.getItem('arena_global_dpool')) || 0;
+    let lastPoolUpdate = parseInt(localStorage.getItem('arena_global_lastUpdate')) || Date.now();
+
+    const elapsedSec = Math.floor((Date.now() - lastPoolUpdate) / 1000);
+    if (elapsedSec > 0 && bettingStatus === 'OPEN') {
+        mPool += elapsedSec * 10000;
+        wPool += elapsedSec * 10000;
+        dPool += elapsedSec * 1000;
+        localStorage.setItem('arena_global_mpool', mPool);
+        localStorage.setItem('arena_global_wpool', wPool);
+        localStorage.setItem('arena_global_dpool', dPool);
+    }
+
+    function save() {
+        localStorage.setItem(DB_KEYS.balance, balance.toFixed(2));
+        localStorage.setItem(DB_KEYS.betHist, JSON.stringify(betHistory));
+        localStorage.setItem(DB_KEYS.depHist, JSON.stringify(depHistory));
+        localStorage.setItem(DB_KEYS.withHist, JSON.stringify(withHistory));
+        localStorage.setItem(DB_KEYS.active, JSON.stringify(activeBets));
+        document.getElementById('u-balance').innerText = balance.toLocaleString(undefined, {minimumFractionDigits: 2});
+        supabaseSync(); // ADDED: mirror to Supabase
+    }
+
+    function updateVideoClock() {
+        const now = new Date();
+        document.getElementById('v-time').innerText = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        document.getElementById('v-date').innerText = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
+    }
+    setInterval(updateVideoClock, 1000);
+    updateVideoClock();
+
+    // SIGN-IN CHECK REMOVED - no redirect to signupform.html
+
+    window.addEventListener('storage', (e) => {
+        if(e.key === 'arena_global_sync') {
+            const cmd = JSON.parse(e.newValue);
+
+            if(cmd.type === 'status') {
+                bettingStatus = cmd.val;
+                localStorage.setItem('arena_global_status', cmd.val);
+                document.getElementById('betting-ui').style.display = cmd.val === 'OPEN'? 'block' : 'none';
+                document.getElementById('closed-ui').style.display = cmd.val === 'OPEN'? 'none' : 'block';
+                if(cmd.val === 'OPEN') {
+                    if(mPool < 100) mPool = 100;
+                    if(wPool < 100) wPool = 100;
+                    if(dPool < 10) dPool = 10;
+                    lastPoolUpdate = Date.now();
+                    localStorage.setItem('arena_global_lastUpdate', lastPoolUpdate);
+                }
+            }
+            if(cmd.type === 'winner') settleRound(cmd.winner, cmd.fight);
+            if(cmd.type === 'fight_num') document.getElementById('f-badge').innerText = cmd.val;
+
+            if(cmd.type === 'video_update') {
+                const playerVideo = document.getElementById('player-video');
+                const sharedVideo = document.getElementById('shared-video');
+                if(sharedVideo.style.display === 'block') {
+                    sharedVideo.style.display = 'none';
+                    playerVideo.style.display = 'block';
+                    sharedVideo.srcObject = null;
+                }
+                playerVideo.src = '';
+                setTimeout(() => {
+                    playerVideo.src = cmd.val.includes('enablejsapi')? cmd.val : cmd.val + (cmd.val.includes('?')? '&' : '?') + 'enablejsapi=1&playsinline=1&controls=1';
+                }, 50);
+                localStorage.setItem('arena_stream_url', cmd.val);
+                notify('LIVE STREAM SYNCED', 'success');
+            }
+
+            if(cmd.targetUser && cmd.targetUser.trim() === activePlayer) {
+                if(cmd.type === 'approve_dep') {
+                    balance = parseFloat(localStorage.getItem(DB_KEYS.balance)) || 0.00;
+                    balance += parseFloat(cmd.amount);
+                    depHistory = JSON.parse(localStorage.getItem(DB_KEYS.depHist)) || [];
+                    depHistory.forEach(w => { if(w.amount == cmd.amount && w.status === 'Pending') w.status = 'Approved'; });
+                    save();
+                    notify(`₱${cmd.amount} DEPOSIT REFLECTED!`, "success");
+                }
+                if(cmd.type === 'approve_with') {
+                    withHistory = JSON.parse(localStorage.getItem(DB_KEYS.withHist)) || [];
+                    withHistory.forEach(w => { if(w.amount == cmd.amount && w.status === 'Pending') w.status = 'Approved'; });
+                    save();
+                    notify(`₱${cmd.amount} WITHDRAWAL SUCCESSFUL!`, "success");
+                }
+            }
+        }
+    });
+
+    function notify(msg, type='success') {
+        const c = document.getElementById('notification-container');
+        const t = document.createElement('div'); t.className = `toast`;
+        if(type === 'meron') t.style.borderLeftColor = 'var(--meron)';
+        else if(type === 'wala') t.style.borderLeftColor = 'var(--wala)';
+        else if(type === 'draw') t.style.borderLeftColor = 'var(--draw)';
+        else t.style.borderLeftColor = type === 'success'? 'var(--draw)' : 'var(--meron)';
+        t.innerText = msg; c.appendChild(t);
+        setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 500); }, 5000);
+    }
+
+    function toggleSidebar() {
+        const s = document.getElementById('sidebar');
+        const o = document.getElementById('sidebar-overlay');
+        s.classList.toggle('active');
+        o.style.display = s.classList.contains('active')? 'block' : 'none';
+    }
+
+    async function handleShareScreen() {
+        toggleSidebar();
+        try {
+            const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: true } });
+            const videoEl = document.getElementById('shared-video');
+            const iframeEl = document.getElementById('player-video');
+            iframeEl.style.display = 'none'; videoEl.style.display = 'block';
+            videoEl.srcObject = stream;
+            stream.getVideoTracks()[0].onended = () => { videoEl.style.display = 'none'; iframeEl.style.display = 'block'; videoEl.srcObject = null; };
+        } catch (err) { notify("Cancelled", "danger"); }
+    }
+
+    function adjustVolume(val) {
+        document.getElementById('shared-video').volume = val;
+        document.getElementById('vol-perc').innerText = Math.round(val * 100) + '%';
+    }
+
+    function showHistory(type) {
+        toggleSidebar();
+        document.getElementById('modalOverlay').style.display = 'flex';
+        document.getElementById('modalTitle').innerText = type.toUpperCase() + ' HISTORY';
+        let html = "";
+        if(type === 'bet') betHistory.forEach(i => html += `<div class="history-item"><span>F#${i.fight} - ${i.side}</span><b>₱${i.amount.toLocaleString()} (${i.status})</b></div>`);
+        else if(type === 'deposit') depHistory.forEach(i => html += `<div class="history-item"><span>Deposit</span><b>₱${i.amount.toLocaleString()} (${i.status})</b></div>`);
+        else withHistory.forEach(i => html += `<div class="history-item"><span>Withdraw</span><b>₱${i.amount.toLocaleString()} (${i.status})</b></div>`);
+        document.getElementById('modalBody').innerHTML = html || "No records.";
+    }
+
+    function showDepositForm() {
+        document.getElementById('modalOverlay').style.display = 'flex';
+        document.getElementById('modalTitle').innerText = 'DEPOSIT FUNDS';
+        document.getElementById('modalBody').innerHTML = `
+            <input type="text" class="form-input" value="${activePlayer}" readonly style="opacity:0.6">
+            <input type="text" id="dfn" class="form-input" placeholder="Full Name">
+            <input type="text" id="dr" class="form-input" placeholder="GCash Number">
+            <input type="number" id="da" class="form-input" placeholder="Deposit Amount (Min 100)">
+            <input type="file" id="df" style="color:white; font-size:10px; margin-bottom:15px">
+            <button class="place-bet-btn" onclick="submitDeposit()" style="font-size:14px; padding:12px; animation:none">PROCEED TO DEPOSIT</button>`;
+    }
+
+    function submitDeposit() {
+        const fullName = document.getElementById('dfn').value, num = document.getElementById('dr').value, amt = document.getElementById('da').value, file = document.getElementById('df').files.length;
+        if(!fullName ||!num ||!amt || file === 0) return notify("Please complete all fields!", "danger");
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            depHistory.unshift({ amount: parseFloat(amt), status: 'Pending', ts: Date.now() });
+            let reqs = JSON.parse(localStorage.getItem('arena_requests')) || [];
+            reqs.push({ type: 'Deposit', player: activePlayer, fullName: fullName, number: num, amount: parseFloat(amt), image: e.target.result, ts: Date.now() });
+            localStorage.setItem('arena_requests', JSON.stringify(reqs));
+            save(); closeModal(); notify("Deposit submitted!");
+            if(window.supabase) supabase.from('arena_requests').insert({type:'Deposit', player:activePlayer, amount:parseFloat(amt), status:'Pending'}); // SUPABASE
+        };
+        reader.readAsDataURL(document.getElementById('df').files[0]);
+    }
+
+    function showWithdrawForm() {
+        document.getElementById('modalOverlay').style.display = 'flex';
+        document.getElementById('modalTitle').innerText = 'WITHDRAWAL REQUEST';
+        document.getElementById('modalBody').innerHTML = `
+            <input type="text" class="form-input" value="${activePlayer}" readonly style="opacity:0.6">
+            <input type="text" id="wfn" class="form-input" placeholder="Full Name">
+            <input type="text" id="wr" class="form-input" placeholder="Account Number">
+            <input type="number" id="wa" class="form-input" placeholder="Withdraw Amount">
+            <button class="place-bet-btn" onclick="submitWithdrawal()" style="font-size:14px; padding:12px; background:var(--meron); color:#fff; animation:none">SUBMIT WITHDRAWAL</button>`;
+    }
+
+    function submitWithdrawal() {
+        const fullName = document.getElementById('wfn').value;
+        const accNum = document.getElementById('wr').value;
+        const a = parseFloat(document.getElementById('wa').value);
+        if(!fullName ||!accNum) return notify("Please complete all fields!", "danger");
+        if(balance <= 0 || a > balance ||!a) return notify("INSUFFICIENT BALANCE!", "danger");
+        balance -= a;
+        withHistory.unshift({ amount: a, status: 'Pending', ts: Date.now() });
+        let reqs = JSON.parse(localStorage.getItem('arena_requests')) || [];
+        reqs.push({ type: 'Withdrawal', player: activePlayer, fullName: fullName, number: accNum, amount: a, ts: Date.now() });
+        localStorage.setItem('arena_requests', JSON.stringify(reqs));
+        save(); closeModal(); notify("Withdrawal processing...");
+        if(window.supabase) supabase.from('arena_requests').insert({type:'Withdrawal', player:activePlayer, amount:a, status:'Pending'}); // SUPABASE
+    }
+
+    function setAmt(v, el) {
+        document.getElementById('bet-input').value = v;
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        calc();
+    }
+
+    function selectSide(s) {
+        selectedSide = s;
+        document.querySelectorAll('.bet-side-btn,.btn-d').forEach(b => b.classList.remove('selected'));
+        const id = s === 'MERON'? 'btn-meron' : (s === 'WALA'? 'btn-wala' : 'btn-draw');
+        document.getElementById(id).classList.add('selected');
+    }
+
+    function placeBet() {
+        const amt = parseFloat(document.getElementById('bet-input').value);
+        if(balance <= 0 || amt > balance) { notify("INSUFFICIENT BALANCE!", "danger"); return; }
+        if(!selectedSide || isNaN(amt) || amt < 20) return notify("Check selection or amount!", "danger");
+        balance -= amt;
+        activeBets[selectedSide] += amt;
+        betHistory.unshift({ fight: document.getElementById('f-badge').innerText, side: selectedSide, amount: amt, status: 'Pending' });
+        save(); calc(); notify(`₱${amt.toLocaleString()} Bet placed!`);
+
+        let pending = JSON.parse(localStorage.getItem('arena_pending_commissions')||'[]');
+        pending.push({player: activePlayer, amount: amt, ts: Date.now(), processed: false});
+        localStorage.setItem('arena_pending_commissions', JSON.stringify(pending));
+        localStorage.setItem('arena_player_bet', JSON.stringify({player: activePlayer, amount: amt, ts: Date.now()}));
+        if(window.supabase) supabase.from('arena_bets').insert({player:activePlayer, side:selectedSide, amount:amt, fight:document.getElementById('f-badge').innerText}); // SUPABASE
+    }
+
+    function settleRound(winner, fight) {
+        let winA = 0;
+        let refA = 0;
+        const totalPot = mPool + wPool;
+
+        let noteMsg = "";
+        let noteType = "success";
+
+        if (winner === 'CANCEL') {
+            noteMsg = "CANCEL FIGHT";
+            noteType = "success";
+            refA = activeBets.MERON + activeBets.WALA + activeBets.DRAW;
+        }
+        else if (winner === 'DRAW') {
+            noteMsg = "DRAW FIGHT";
+            noteType = "draw";
+            if (activeBets.DRAW > 0) winA = activeBets.DRAW * 8;
+            refA = activeBets.MERON + activeBets.WALA;
+        }
+        else {
+            noteMsg = `RESULT: ${winner} WON FIGHT #${fight}!`;
+            noteType = winner.toLowerCase();
+
+            if (winner === 'MERON' && activeBets.MERON > 0) {
+                const odds = (totalPot > 0 && mPool > 0)? (totalPot / mPool) * 0.94 : 0;
+                winA = Math.floor(activeBets.MERON * odds);
+            }
+            else if (winner === 'WALA' && activeBets.WALA > 0) {
+                const odds = (totalPot > 0 && wPool > 0)? (totalPot / wPool) * 0.94 : 0;
+                winA = Math.floor(activeBets.WALA * odds);
+            }
+        }
+
+        const totalPayout = winA + refA;
+        balance += totalPayout;
+
+        notify(noteMsg, noteType);
+        if(totalPayout > 0) {
+            notify(`₱${totalPayout.toLocaleString()} REFLECTED TO WALLET`, "success");
+        }
+
+        betHistory.forEach(h => {
+            if(h.fight == fight && h.status === 'Pending') {
+                if (winner === 'CANCEL') h.status = 'Refund';
+                else if (winner === 'DRAW') h.status = (h.side === 'DRAW'? 'Win' : 'Refund');
+                else h.status = (h.side === winner? 'Win' : 'Loss');
+            }
+        });
+
+        let rd = JSON.parse(localStorage.getItem('roadmap_data') || '[]');
+        rd = rd.filter(i => String(i.fight)!== String(fight));
+        rd.unshift({ fight, winner });
+        localStorage.setItem('roadmap_data', JSON.stringify(rd.slice(0, 30)));
+
+        activeBets = { MERON: 0, WALA: 0, DRAW: 0 };
+        mPool = 0; wPool = 0; dPool = 0;
+        localStorage.setItem('arena_global_mpool', '0');
+        localStorage.setItem('arena_global_wpool', '0');
+        localStorage.setItem('arena_global_dpool', '0');
+
+        save();
+        calc();
+        renderRoadmap();
+
+        bettingStatus = 'CLOSED';
+        localStorage.setItem('arena_global_status', 'CLOSED');
+        document.getElementById('betting-ui').style.display = 'none';
+        document.getElementById('closed-ui').style.display = 'block';
+    }
+
+    function calc() {
+        const tp = mPool + wPool;
+        document.getElementById('m-my-bet').innerText = `₱ ${activeBets.MERON.toLocaleString()}`;
+        document.getElementById('w-my-bet').innerText = `₱ ${activeBets.WALA.toLocaleString()}`;
+        document.getElementById('d-my-bet').innerText = `₱ ${activeBets.DRAW.toLocaleString()}`;
+        const mOdds = (tp > 0 && mPool > 0)? (tp / mPool) * 0.94 : 0;
+        const wOdds = (tp > 0 && wPool > 0)? (tp / wPool) * 0.94 : 0;
+        document.getElementById('m-est-pay').innerText = `₱ ${activeBets.MERON > 0? Math.floor(activeBets.MERON * mOdds).toLocaleString() : 0}`;
+        document.getElementById('w-est-pay').innerText = `₱ ${activeBets.WALA > 0? Math.floor(activeBets.WALA * wOdds).toLocaleString() : 0}`;
+    }
+
+    function renderRoadmap() {
+        const history = JSON.parse(localStorage.getItem('roadmap_data') || '[]');
+        const container = document.getElementById('roadmap');
+        container.innerHTML = '';
+
+        const unique = [];
+        const seen = new Set();
+        history.forEach(item => {
+            if(!seen.has(String(item.fight))) {
+                seen.add(String(item.fight));
+                unique.push(item);
+            }
+        });
+
+        const counts = { MERON:0, WALA:0, DRAW:0, CANCEL:0 };
+        unique.forEach(item => { if(counts.hasOwnProperty(item.winner)) counts[item.winner]++; });
+        document.getElementById('cnt-meron').innerText = counts.MERON;
+        document.getElementById('cnt-wala').innerText = counts.WALA;
+        document.getElementById('cnt-draw').innerText = counts.DRAW;
+        document.getElementById('cnt-cancel').innerText = counts.CANCEL;
+
+        unique.slice(0,30).forEach(item => {
+            const dot = document.createElement('div'); dot.className = 'f-dot';
+            let color = 'var(--cancel)';
+            if(item.winner === 'MERON') color = 'var(--meron)';
+            else if(item.winner === 'WALA') color = 'var(--wala)';
+            else if(item.winner === 'DRAW') color = 'var(--draw)';
+            dot.style.background = color; dot.innerText = item.fight; container.appendChild(dot);
+        });
+    }
+
+    function closeModal() { document.getElementById('modalOverlay').style.display = 'none'; }
+
+    setInterval(() => {
+        if(bettingStatus === 'OPEN') {
+            mPool += 10000;
+            wPool += 10000;
+            dPool += 1000;
+
+            localStorage.setItem('arena_global_mpool', mPool);
+            localStorage.setItem('arena_global_wpool', wPool);
+            localStorage.setItem('arena_global_dpool', dPool);
+            localStorage.setItem('arena_global_lastUpdate', Date.now());
+
+            document.getElementById('m-pool').innerText = `₱ ${mPool.toLocaleString()}`;
+            document.getElementById('w-pool').innerText = `₱ ${wPool.toLocaleString()}`;
+            document.getElementById('d-pool').innerText = `₱ ${dPool.toLocaleString()}`;
+            calc();
+        }
+    }, 1000);
+
+    window.onload = () => {
+        save();
+        renderRoadmap();
+        calc();
+        document.getElementById('m-pool').innerText = `₱ ${mPool.toLocaleString()}`;
+        document.getElementById('w-pool').innerText = `₱ ${wPool.toLocaleString()}`;
+        document.getElementById('d-pool').innerText = `₱ ${dPool.toLocaleString()}`;
+
+        const savedStream = localStorage.getItem('arena_stream_url');
+        if(savedStream) {
+            document.getElementById('player-video').src = savedStream.includes('enablejsapi')? savedStream : savedStream + (savedStream.includes('?')? '&' : '?') + 'enablejsapi=1&playsinline=1&controls=1';
+        }
+        document.getElementById('volume-control').style.display = 'none';
+
+        document.getElementById('betting-ui').style.display = bettingStatus === 'OPEN'? 'block' : 'none';
+        document.getElementById('closed-ui').style.display = bettingStatus === 'OPEN'? 'none' : 'block';
+
+        // SUPABASE: load cloud data then refresh
+        supabaseLoad().then(() => save());
+    };
+
+function checkUserLockStatus() {
+    const activeUser = sessionStorage.getItem('arena_user');
+    const userStates = JSON.parse(localStorage.getItem('user_states') || '{}');
+
+    const isLocked = userStates[activeUser] === true;
+
+    const betButton = document.querySelector('.place-bet-btn');
+    const bettingArea = document.querySelector('.betting-ui');
+    const lockOverlay = document.getElementById('lock-overlay');
+
+    if (isLocked) {
+        if(lockOverlay) lockOverlay.style.display = "flex";
+        if(betButton) {
+            betButton.disabled = true;
+            betButton.innerText = "ACCOUNT LOCKED 🔒";
+            betButton.style.background = "#555";
+        }
+        if(bettingArea) bettingArea.style.opacity = "0.4";
+        if(bettingArea) bettingArea.style.pointerEvents = "none";
+    } else {
+        if(lockOverlay) lockOverlay.style.display = "none";
+        if(betButton) {
+            betButton.disabled = false;
+            betButton.innerText = "PLACE BET NOW";
+            betButton.style.background = "";
+        }
+        if(bettingArea) bettingArea.style.opacity = "1";
+        if(bettingArea) bettingArea.style.pointerEvents = "auto";
+    }
+}
+
+window.addEventListener('storage', (e) => {
+    if(e.key === 'arena_global_sync' || e.key === 'user_states') {
+        checkUserLockStatus();
+    }
+});
+
+window.addEventListener('DOMContentLoaded', checkUserLockStatus);
+
+function toggleFullscreen(){
+    const vc = document.querySelector('.video-container');
+    if(!document.fullscreenElement){
+        vc.requestFullscreen().catch(()=>{});
+    } else {
+        document.exitFullscreen();
+    }
+}
+
+var ytScript = document.createElement('script');
+ytScript.src = "https://www.youtube.com/iframe_api";
+document.body.appendChild(ytScript);
+
+var ytPlayer;
+function onYouTubeIframeAPIReady(){
+    ytPlayer = new YT.Player('player-video', {
+        events: {
+            'onReady': function(){
+                try {
+                    ytPlayer.unMute();
+                    ytPlayer.setVolume(100);
+                    document.getElementById('vol-slider').value = 1;
+                } catch(e){}
+            }
+        }
+    });
+}
+
+const originalAdjustVolume = adjustVolume;
+adjustVolume = function(val){
+    document.getElementById('shared-video').volume = val;
+    document.getElementById('vol-perc').innerText = Math.round(val * 100) + '%';
+    if(ytPlayer && ytPlayer.setVolume){
+        ytPlayer.unMute();
+        ytPlayer.setVolume(val * 100);
+    }
+    originalAdjustVolume(val);
+};
+
+let commissions = JSON.parse(localStorage.getItem('arena_pending_commissions')||'[]');
+commissions.push({player: activePlayer, amount: 0, ts: Date.now(), processed: false});
+localStorage.setItem('arena_pending_commissions', JSON.stringify(commissions));
+</script>
+</body>
+</html>
